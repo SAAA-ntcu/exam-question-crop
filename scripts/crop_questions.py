@@ -205,7 +205,16 @@ def crop_math_questions(pdf_path, output_dir, expected_count=25):
                               for r in page.search_for(marker) if r.y0 > page.rect.height * .7),
                              default=page.rect.height - 15)
                 bottom = starts[i + 1][1] - 8 if i + 1 < len(starts) else footer - 5
-                clip = fitz.Rect(0, max(0, y - 10), page.rect.width, bottom)
+                if i + 1 < len(starts):
+                    next_y = starts[i + 1][1]
+                    for block in page.get_text('dict')['blocks']:
+                        for line in block.get('lines', []):
+                            if any('√' in span['text'] for span in line['spans']):
+                                top = line['bbox'][1]
+                                if next_y - 30 <= top < next_y - 8:
+                                    bottom = min(bottom, top - 2)
+                # 公式中的根號、分子或上標可能高於題號一行。
+                clip = fitz.Rect(0, max(0, y - 30), page.rect.width, bottom)
                 scale = 2.5
                 pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, alpha=False)
                 img = Image.open(io.BytesIO(pix.tobytes('png'))).convert('RGB')
