@@ -209,12 +209,22 @@ def crop_math_questions(pdf_path, output_dir, expected_count=25):
                     next_y = starts[i + 1][1]
                     for block in page.get_text('dict')['blocks']:
                         for line in block.get('lines', []):
-                            if any('√' in span['text'] for span in line['spans']):
-                                top = line['bbox'][1]
-                                if next_y - 30 <= top < next_y - 8:
-                                    bottom = min(bottom, top - 2)
+                            top, end = line['bbox'][1], line['bbox'][3]
+                            # 下一題的分子、上標或根號可能伸入前一題底部。
+                            if next_y - 30 <= top < next_y - 8 and end > bottom:
+                                bottom = min(bottom, top - 2)
                 # 公式中的根號、分子或上標可能高於題號一行。
                 clip = fitz.Rect(0, max(0, y - 30), page.rect.width, bottom)
+                # 字框跨越截圖邊界時，提醒人工比對；符號也可能是向量圖形，
+                # 沒有警告並不代表圖片已通過視覺檢查。
+                crossing = []
+                for block in page.get_text('dict')['blocks']:
+                    for line in block.get('lines', []):
+                        box = fitz.Rect(line['bbox'])
+                        if box.y0 < clip.y0 < box.y1 or box.y0 < clip.y1 < box.y1:
+                            crossing.append(''.join(s['text'] for s in line['spans'])[:30])
+                if crossing:
+                    print(f'注意：第 {n} 題截圖邊界與文字字框相交，請檢查：{crossing}')
                 scale = 2.5
                 pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip, alpha=False)
                 img = Image.open(io.BytesIO(pix.tobytes('png'))).convert('RGB')
