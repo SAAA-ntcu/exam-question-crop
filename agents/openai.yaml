@@ -1,0 +1,4 @@
+interface:
+  display_name: "題本逐題截圖"
+  short_description: "裁切題本試題並檢查圖片完整性"
+  default_prompt: "請從題本逐題截圖，去除題號，並核對題幹、圖形與選項。"
